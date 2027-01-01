@@ -13,7 +13,7 @@
   @font-face { font-family: 'GameDisplay'; src: url('fonts/display.otf') format('opentype'); font-weight: 400; font-display: swap; }
   html, body { margin: 0; height: 100%; background: #0b0907; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  body { font-family: Inter, system-ui, sans-serif; color: #f3ece2; }
+  body { font-family: Inter, system-ui, sans-serif; color: #f3ece2; box-sizing: border-box; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   #stage { position: absolute; left: 50%; top: 50%; width: 1200px; height: 900px; transform-origin: center center; overflow: hidden; background: #16120e; }
   canvas { position: absolute; left: 0; top: 0; display: block; }
   .screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
@@ -63,7 +63,13 @@
   .tb.on { opacity: 1; background: rgba(255,255,255,0.25); transform: scale(0.94); }
   .tb svg { pointer-events: none; }
   #rotate { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #16120e; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #e8dcc0; font-family: 'Russo One', 'GameDisplay', sans-serif; font-size: 22px; text-align: center; padding: 24px; }
-  @media (orientation: portrait) { body.touch #rotate { display: flex; } }
+  body.touch.portrait #rotate { display: flex; }
+  body.touch.portrait #touch { display: none; }
+  #rotate { box-sizing: border-box; }
+  /* Larger menu targets on short landscape screens; canvas stays 1200 x 900. */
+  body.touch.compact #title nav { left: 362.5px !important; top: 258px !important; width: 475px !important; display: flex !important; flex-direction: column; gap: 10px !important; }
+  body.touch.compact #title nav .btn { width: 100%; height: 106px; flex-shrink: 0; font-size: 31px; }
+  body.touch #pauseBtn::after { content: ''; position: absolute; inset: -12px -10px -36px -24px; }
   body.touch { touch-action: none; overscroll-behavior: none; }
   .tab { height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(28,23,18,0.9); border: 2px solid #6a5a44; color: #e8dcc0; font-family: 'Russo One', 'GameDisplay', sans-serif; font-size: 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
   .tab[aria-selected="true"] { background: #c2410c; border-color: #5a1505; color: #fff4e6; }
@@ -252,15 +258,34 @@ const ctx = cv.getContext('2d');
 const $ = (id) => document.getElementById(id);
 const COARSE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 function fit() {
-  // phones: the picture fills the whole screen and the controls sit on top of it
-  if (COARSE && innerWidth > innerHeight) {
-    stage.style.transform = `translate(-50%, -50%) scale(${innerWidth / 1200}, ${innerHeight / 900})`;
-  } else {
-    const s = Math.min(innerWidth / 1200, innerHeight / 900);
-    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  // Use the area actually visible inside the host WebView/iframe.
+  const vv = window.visualViewport;
+  const w = Math.min(document.documentElement.clientWidth || innerWidth, vv && vv.width > 0 ? vv.width : innerWidth);
+  const h = Math.min(document.documentElement.clientHeight || innerHeight, vv && vv.height > 0 ? vv.height : innerHeight);
+  if (!(w > 0 && h > 0)) return;
+  const ox = vv ? vv.offsetLeft || 0 : 0, oy = vv ? vv.offsetTop || 0 : 0;
+  const css = getComputedStyle(document.body);
+  const inset = k => Math.max(0, parseFloat(css[k]) || 0);
+  const l = inset('paddingLeft'), r = inset('paddingRight');
+  const t = inset('paddingTop'), b = inset('paddingBottom');
+  const usableW = Math.max(1, w - l - r), usableH = Math.max(1, h - t - b);
+  const scale = Math.min(usableW / 1200, usableH / 900);
+  stage.style.left = (ox + l + usableW / 2) + 'px';
+  stage.style.top = (oy + t + usableH / 2) + 'px';
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  document.body.classList.toggle('portrait', w < h);
+  document.body.classList.toggle('compact', scale < 0.6 && w >= h);
+  for (const id of ['touch', 'rotate']) {
+    Object.assign($(id).style, { left: ox + 'px', top: oy + 'px', width: w + 'px', height: h + 'px', right: 'auto', bottom: 'auto' });
   }
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit);
+addEventListener('orientationchange', () => { fit(); requestAnimationFrame(fit); setTimeout(fit, 250); });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fit);
+  window.visualViewport.addEventListener('scroll', fit);
+}
+fit();
 
 const T = 30, COLS = 40, ROWS = 30, S = 0.32;
 const BAR_STEP = 14;  // doors are one storey tall (150px): closed they wall off their own floor, raised they wall off the floor above
@@ -314,7 +339,7 @@ function buildTouch() {
   // controls float over the picture in the bottom corners, clear of the notch
   const B = 68, g = 10, lx = 18, bot = 16;
   const px = (v) => `calc(${v}px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))`;
-  const pb = (v) => `calc(${v}px + env(safe-area-inset-bottom, 0px) * 0.5)`;
+  const pb = (v) => `calc(${v}px + env(safe-area-inset-bottom, 0px))`;
   if (!progress.touchSolo) {
     [[0, '#ff8a3d', 'left'], [1, '#8fd3f4', 'right']].forEach(([who, col, edge]) => {
       el.appendChild(touchButton('l', col, { [edge]: px(edge === 'left' ? lx : lx + B + g), bottom: pb(bot) }, () => CODES[who][0]));

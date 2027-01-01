@@ -67,9 +67,8 @@
   body.touch.portrait #touch { display: none; }
   #rotate { box-sizing: border-box; }
   /* Larger menu targets on short landscape screens; canvas stays 1200 x 900. */
-  body.touch.compact #title nav { left: 150px !important; top: 285px !important; width: 900px !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px !important; }
-  body.touch.compact #title nav .btn { width: 100%; height: 118px; font-size: 32px; }
-  body.touch.compact #title nav .btn:last-child { grid-column: 1 / -1; width: calc(50% - 8px); justify-self: center; }
+  body.touch.compact #title nav { left: 362.5px !important; top: 258px !important; width: 475px !important; display: flex !important; flex-direction: column; gap: 10px !important; }
+  body.touch.compact #title nav .btn { width: 100%; height: 106px; flex-shrink: 0; font-size: 31px; }
   body.touch #pauseBtn::after { content: ''; position: absolute; inset: -12px -10px -36px -24px; }
   body.touch { touch-action: none; overscroll-behavior: none; }
   .tab { height: 40px; padding: 0 16px; border-radius: 10px; background: rgba(28,23,18,0.9); border: 2px solid #6a5a44; color: #e8dcc0; font-family: 'Russo One', 'GameDisplay', sans-serif; font-size: 16px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
